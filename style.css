@@ -1,0 +1,557 @@
+/* ============================================================
+   ABYSS TETRIS — deep sea / bioluminescent theme
+   ============================================================ */
+:root {
+  --bg:        #020a14;
+  --glow:      #4cc9f0;
+  --aqua:      #6fe3ff;
+  --jade:      #3ddc97;
+  --violet:    #c77dff;
+  --berry:     #ff5d8f;
+  --sand:      #ffd28f;
+  --amber:     #ff9f45;
+  --panel:     rgba(6, 22, 34, .72);
+  --ink:       #d3e9f2;
+  --dim:       #517a92;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Space Mono", monospace;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ============================================================
+   BACKDROP — the water column, surface light down to the abyss
+   ============================================================ */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  background: linear-gradient(#0a3550 0%, #062a40 22%, #041a2b 42%, #030f1d 62%, #020a14 82%);
+}
+
+/* light shafts from the surface */
+.shaft {
+  position: absolute;
+  top: -12%;
+  left: -12%;
+  right: -12%;
+  height: 72%;
+  background: repeating-linear-gradient(105deg,
+    rgba(126, 215, 255, .16) 0 22px, transparent 22px 96px,
+    rgba(126, 215, 255, .09) 96px 112px, transparent 112px 210px);
+  filter: blur(2px);
+  mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, .35) 55%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, .35) 55%, transparent 100%);
+  animation: shaftSway 16s ease-in-out infinite;
+}
+@keyframes shaftSway {
+  0%, 100% { transform: translateX(-1.5%) skewX(0deg); opacity: .9; }
+  50%      { transform: translateX(1.5%) skewX(1.2deg); opacity: 1; }
+}
+
+/* caustic shimmer near the surface */
+.caustics {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 46%;
+  background:
+    radial-gradient(60% 40% at 22% 12%, rgba(111, 227, 255, .14), transparent 70%),
+    radial-gradient(50% 35% at 74% 6%, rgba(76, 201, 240, .12), transparent 70%),
+    radial-gradient(40% 30% at 50% 24%, rgba(126, 255, 212, .08), transparent 70%);
+  animation: causticDrift 12s ease-in-out infinite;
+}
+@keyframes causticDrift {
+  0%, 100% { transform: translateX(-2%) scaleY(1); opacity: .85; }
+  50%      { transform: translateX(2%) scaleY(1.06); opacity: 1; }
+}
+
+/* rising bubbles — CSS-only, never on the canvas */
+.bubbles {
+  position: absolute;
+  inset: -20% 0 0 0;
+  background-image:
+    radial-gradient(circle, rgba(200, 240, 255, .34) 1.5px, transparent 3px),
+    radial-gradient(circle, rgba(150, 220, 255, .22) 1.2px, transparent 2.6px),
+    radial-gradient(circle, rgba(200, 240, 255, .26) 1.3px, transparent 2.8px);
+  background-size: 180px 240px, 240px 300px, 300px 360px;
+  animation: bubbleRise 16s linear infinite;
+}
+/* each layer moves a whole number of its own tiles, so the loop never shows a seam */
+@keyframes bubbleRise {
+  from { background-position: 0 0, 0 0, 0 0; }
+  to   { background-position: 0 -720px, 0 -900px, 0 -1080px; }
+}
+
+/* drifting plankton glow */
+.plankton {
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(circle, rgba(126, 255, 212, .45) 1.4px, transparent 2.4px),
+    radial-gradient(circle, rgba(154, 208, 255, .40) 1.6px, transparent 2.6px),
+    radial-gradient(circle, rgba(199, 125, 255, .35) 1.2px, transparent 2.2px);
+  background-size: 130px 170px, 190px 230px, 260px 310px;
+  animation: planktonGlow 5s ease-in-out infinite, planktonDrift 44s linear infinite;
+}
+@keyframes planktonGlow {
+  0%, 100% { opacity: .5; }
+  50%      { opacity: 1; }
+}
+@keyframes planktonDrift {
+  from { background-position: 0 0, 40px 0, 0 0; }
+  to   { background-position: -130px -340px, 40px -460px, 260px -620px; }
+}
+
+/* murk grain (replaces the CRT scanlines) */
+.grain {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: .5;
+  background: repeating-linear-gradient(0deg, rgba(0, 20, 30, .10) 0 2px, transparent 2px 4px);
+  animation: murkDrift 9s steps(4, end) infinite;
+}
+@keyframes murkDrift {
+  0%, 100% { background-position: 0 0; }
+  50%      { background-position: 0 4px; }
+}
+
+/* depth vignette */
+.vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center 35%, transparent 45%, rgba(0, 4, 10, .6) 100%);
+}
+
+/* ============================================================
+   CABINET — panels + playfield
+   ============================================================ */
+.cabinet {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: 18px;
+  padding: 28px;
+  align-items: flex-start;
+}
+
+.panel {
+  width: 188px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.box {
+  background: var(--panel);
+  border: 1px solid rgba(76, 201, 240, .28);
+  border-radius: 10px;
+  padding: 12px 14px;
+  box-shadow: 0 0 16px rgba(76, 201, 240, .10), inset 0 0 26px rgba(0, 12, 22, .35);
+  position: relative;
+}
+.box::before {
+  content: "";
+  position: absolute;
+  top: -1px; left: 14px; right: 14px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--glow), var(--jade), transparent);
+  opacity: .65;
+}
+
+.box h2 {
+  font-family: "Exo 2", monospace;
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: .3em;
+  color: var(--glow);
+  text-shadow: 0 0 8px var(--glow);
+  margin-bottom: 8px;
+}
+
+.value {
+  font-family: "Exo 2", monospace;
+  font-weight: 700;
+  font-size: 21px;
+  color: #e8fbff;
+  text-shadow: 0 0 10px rgba(76, 201, 240, .8);
+}
+#comboVal.hot { color: var(--berry); text-shadow: 0 0 12px var(--berry); animation: comboPulse .35s ease-out; }
+@keyframes comboPulse { from { transform: scale(1.5); } to { transform: scale(1); } }
+
+.row2 { display: flex; gap: 10px; }
+.row2 .box { flex: 1; }
+.row2 .value { font-size: 18px; }
+
+/* controls list */
+.keys ul { list-style: none; font-size: 12px; }
+.keys li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  color: var(--dim);
+}
+.keys li > span:first-child { color: var(--ink); opacity: .8; }
+
+kbd {
+  font-family: "Space Mono", monospace;
+  font-size: 11px;
+  color: #bfeefb;
+  background: rgba(76, 201, 240, .08);
+  border: 1px solid rgba(76, 201, 240, .4);
+  border-bottom-width: 3px;
+  border-radius: 4px;
+  padding: 1px 6px;
+  margin-left: 2px;
+}
+
+.soundbox {
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: .15em;
+  color: var(--dim);
+  padding: 8px;
+  cursor: pointer;
+  border: 1px dashed rgba(76, 201, 240, .25);
+  border-radius: 8px;
+  user-select: none;
+}
+.soundbox:hover { color: var(--glow); border-color: rgba(76, 201, 240, .5); }
+.soundbox.muted { color: var(--berry); border-color: rgba(255, 93, 143, .4); }
+
+/* ============================================================
+   STAGE — playfield & overlays
+   ============================================================ */
+.stage {
+  position: relative;
+  border: 2px solid rgba(76, 201, 240, .55);
+  border-radius: 8px;
+  background: rgba(3, 14, 24, .94);
+  box-shadow:
+    0 0 32px rgba(76, 201, 240, .22),
+    inset 0 0 44px rgba(0, 0, 0, .65);
+}
+.stage canvas { display: block; }
+
+.stage.danger {
+  border-color: rgba(255, 93, 143, .75);
+  box-shadow: 0 0 34px rgba(255, 93, 143, .35), inset 0 0 44px rgba(0, 0, 0, .65);
+  animation: dangerPulse 1s ease-in-out infinite;
+}
+@keyframes dangerPulse {
+  0%, 100% { box-shadow: 0 0 24px rgba(255, 93, 143, .25), inset 0 0 44px rgba(0, 0, 0, .65); }
+  50%      { box-shadow: 0 0 44px rgba(255, 93, 143, .55), inset 0 0 44px rgba(0, 0, 0, .65); }
+}
+
+.stage.shake { animation: shake .16s ease-out; }
+@keyframes shake {
+  0%   { transform: translateY(0); }
+  35%  { transform: translateY(5px); }
+  70%  { transform: translateY(-2px); }
+  100% { transform: translateY(0); }
+}
+
+/* pressure surge (keeps the .glitch class name the game toggles) */
+.stage.glitch { animation: surge .38s steps(3, end); }
+@keyframes surge {
+  0%   { transform: translateY(0); filter: none; }
+  15%  { transform: translateY(-3px); filter: brightness(1.5) saturate(1.6); }
+  30%  { transform: translateY(2px); filter: brightness(.8) saturate(1.4); }
+  45%  { transform: translateY(-2px); filter: brightness(1.6) saturate(1.2); }
+  60%  { transform: translateY(1px); filter: brightness(1.1) saturate(1.8); }
+  100% { transform: translateY(0); filter: none; }
+}
+
+/* ---------- overlays ---------- */
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  text-align: center;
+  background: rgba(2, 10, 20, .86);
+  backdrop-filter: blur(5px);
+  border-radius: 6px;
+  padding: 20px;
+}
+.overlay.hidden { display: none; }
+
+.logo-kicker {
+  font-family: "Exo 2", monospace;
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: .55em;
+  text-indent: .55em;
+  color: var(--jade);
+  text-shadow: 0 0 12px var(--jade);
+}
+
+.logo {
+  font-family: "Exo 2", monospace;
+  font-weight: 900;
+  font-size: 46px;
+  letter-spacing: .1em;
+  text-indent: .1em;
+  color: #e6fbff;
+  text-shadow:
+    0 0 5px #a8f2ff,
+    0 0 18px var(--glow),
+    0 0 42px #2ea8d8,
+    0 0 80px #146c96;
+  animation: biolumePulse 4s infinite;
+}
+@keyframes biolumePulse {
+  0%, 100% { opacity: 1; }
+  87%  { opacity: 1; }
+  88%  { opacity: .58; }
+  89%  { opacity: 1; }
+  93%  { opacity: 1; }
+  94%  { opacity: .72; }
+  95%  { opacity: 1; }
+}
+
+.tagline { color: var(--dim); letter-spacing: .25em; font-size: 12px; }
+.hint { color: var(--dim); font-size: 12px; }
+
+.pause-title, .go-title {
+  font-family: "Exo 2", monospace;
+  font-weight: 900;
+  font-size: 30px;
+  letter-spacing: .2em;
+  text-indent: .2em;
+  color: #e6fbff;
+  text-shadow: 0 0 10px var(--glow), 0 0 34px var(--glow);
+}
+.go-title {
+  color: #ffdfe9;
+  text-shadow: 0 0 10px var(--berry), 0 0 36px var(--berry);
+  animation: biolumePulse 3s infinite;
+}
+
+.record {
+  font-family: "Exo 2", monospace;
+  font-size: 13px;
+  letter-spacing: .2em;
+  color: var(--sand);
+  text-shadow: 0 0 14px var(--sand);
+  animation: comboPulse .5s ease-out;
+}
+.record.hidden { display: none; }
+
+/* game-over stats */
+.stats {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 5px 22px;
+  font-size: 14px;
+}
+.s-label { color: var(--dim); text-align: left; }
+.s-val {
+  font-family: "Exo 2", monospace;
+  font-weight: 700;
+  color: #e8fbff;
+  text-shadow: 0 0 8px rgba(76, 201, 240, .7);
+  text-align: right;
+}
+
+.piecetable {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 260px;
+}
+.chip {
+  font-size: 12px;
+  color: var(--dim);
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 6px;
+  padding: 3px 7px;
+}
+.chip b { font-family: "Exo 2", monospace; font-weight: 700; }
+.chip span { color: var(--ink); }
+
+/* buttons */
+.btn {
+  font-family: "Exo 2", monospace;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--aqua);
+  background: rgba(76, 201, 240, .10);
+  border: 1px solid var(--glow);
+  border-radius: 6px;
+  padding: 12px 30px;
+  cursor: pointer;
+  box-shadow: 0 0 14px rgba(76, 201, 240, .3), inset 0 0 14px rgba(76, 201, 240, .1);
+  transition: transform .15s, box-shadow .15s, background .15s;
+}
+.btn:hover, .btn:focus-visible {
+  background: rgba(76, 201, 240, .2);
+  box-shadow: 0 0 26px rgba(76, 201, 240, .55), inset 0 0 20px rgba(76, 201, 240, .15);
+  transform: translateY(-2px);
+  outline: none;
+}
+.btn:active { transform: translateY(0); }
+
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
+@media (max-width: 880px) {
+  .cabinet { flex-direction: column; align-items: center; }
+  .panel { width: 300px; flex-direction: row; flex-wrap: wrap; justify-content: center; }
+  .panel .box { flex: 1 1 140px; }
+  .keys { display: none; }
+}
+@media (max-height: 760px) {
+  .cabinet { transform: scale(.86); transform-origin: center; }
+}
+@media (max-height: 640px) {
+  .cabinet { transform: scale(.72); transform-origin: center; }
+}
+
+/* ============================================================
+   MODE SELECT
+   ============================================================ */
+.mode-select {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.mode-btn {
+  font-family: "Exo 2", monospace;
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: .15em;
+  text-transform: uppercase;
+  color: var(--dim);
+  background: rgba(255, 255, 255, .03);
+  border: 1px solid rgba(255, 255, 255, .15);
+  border-radius: 6px;
+  padding: 9px 12px;
+  cursor: pointer;
+  transition: color .15s, border-color .15s, box-shadow .15s;
+}
+.mode-btn:hover {
+  color: var(--ink);
+  border-color: rgba(76, 201, 240, .5);
+}
+.mode-btn.selected {
+  color: #e8fbff;
+  border-color: var(--glow);
+  background: rgba(76, 201, 240, .12);
+  box-shadow: 0 0 14px rgba(76, 201, 240, .4), inset 0 0 10px rgba(76, 201, 240, .1);
+  text-shadow: 0 0 8px var(--glow);
+}
+.mode-desc {
+  color: var(--dim);
+  font-size: 11px;
+  max-width: 250px;
+  line-height: 1.5;
+  min-height: 33px;
+}
+
+/* ============================================================
+   LEADERBOARD
+   ============================================================ */
+.rankings ol { list-style: none; font-size: 12px; }
+.rankings li {
+  display: grid;
+  grid-template-columns: 16px 1fr auto;
+  gap: 6px;
+  padding: 2px 0;
+  color: var(--dim);
+  align-items: baseline;
+}
+.rankings li b {
+  color: var(--ink);
+  font-weight: 400;
+  letter-spacing: .12em;
+}
+.rankings li .val {
+  color: #8fd7f5;
+  font-family: "Exo 2", monospace;
+  font-size: 10px;
+}
+.rankings li.new {
+  color: var(--sand);
+  text-shadow: 0 0 8px rgba(255, 210, 143, .6);
+  animation: comboPulse .5s ease-out;
+}
+.rankings li.new b,
+.rankings li.new .val { color: var(--sand); }
+.rankings li.empty {
+  display: block;
+  text-align: center;
+  padding: 10px 0;
+  letter-spacing: .2em;
+  color: var(--dim);
+}
+
+/* ============================================================
+   NAME ENTRY
+   ============================================================ */
+.nameentry {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+}
+.nameentry.hidden { display: none; }
+#nameInput {
+  font-family: "Exo 2", monospace;
+  font-weight: 900;
+  font-size: 26px;
+  letter-spacing: .35em;
+  text-indent: .35em;
+  text-transform: uppercase;
+  text-align: center;
+  width: 150px;
+  color: var(--glow);
+  background: rgba(76, 201, 240, .05);
+  border: 1px solid rgba(76, 201, 240, .5);
+  border-radius: 6px;
+  padding: 6px 0;
+  outline: none;
+  text-shadow: 0 0 10px var(--glow);
+}
+#nameInput:focus {
+  box-shadow: 0 0 18px rgba(76, 201, 240, .45);
+  background: rgba(76, 201, 240, .1);
+}
+#nameInput::placeholder {
+  color: rgba(76, 201, 240, .25);
+  text-shadow: none;
+}
+
+.btn.small { padding: 8px 20px; font-size: 11px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
